@@ -168,8 +168,8 @@ class Function:
             # 保存输出（使用弱引用）
             self.outputs = [weakref.ref(output) for output in outputs]
 
-            # 返回输出, 如果只有一个输出则返回单个输出
-            return outputs if len(outputs) > 1 else outputs[0]
+        # 返回输出, 如果只有一个输出则返回单个输出
+        return outputs if len(outputs) > 1 else outputs[0]
 
     def forward(self, xs):
         raise NotImplementedError()
