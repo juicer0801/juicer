@@ -25,6 +25,8 @@ def no_grad():
 
 # 变量类
 class Variable:
+    # 数组优先级，确保变量类在数组运算中优先级高于数组
+    __array_priority__ = 200
     # 初始化
     def __init__(self, data, name=None):
         # 判断数据类型, 只支持numpy数组
@@ -132,6 +134,12 @@ class Variable:
                 for y in f.outputs:
                     y().grad = None
 
+# 变量转换函数, 如果不是变量则转换为变量
+def as_variable(obj):
+    if isinstance(obj, Variable):
+        return obj
+    return Variable(obj)
+
 # 数组转换函数, 如果是标量则转换为数组
 def as_array(x):
     # 判断是否为标量
@@ -207,9 +215,104 @@ class Add(Function):
 def add(x0, x1):
     return Add()(x0, x1)
 
+# 乘法运算
+class Mul(Function):
+    def forward(self, x0, x1):
+        y = x0 * x1
+        return y
 
-# 测试
-x0 = Variable(np.array(2))
-x1 = Variable(np.array(3))
-y = add(x0, x1)
-print(y.data)
+    def backward(self, gy):
+        x0, x1 = self.inputs[0].data, self.inputs[1].data
+        gx0 = gy * x1
+        gx1 = gy * x0
+        return gx0, gx1
+
+# 乘法函数
+def mul(x0, x1):
+    return Mul()(x0, x1)
+
+# 取负数
+class Neg(Function):
+    def forward(self, x):
+        return -x
+
+    def backward(self, gy):
+        return -gy
+
+# 取负数函数
+def neg(x):
+    return Neg()(x)
+
+# 减法运算
+class Sub(Function):
+    def forward(self, x0, x1):
+        y = x0 - x1
+        return y
+
+    def backward(self, gy):
+        return gy, -gy
+
+# 减法函数
+def sub(x0, x1):
+    return Sub()(x0, x1)
+
+# 右减法函数
+def rsub(x0, x1):
+    return Sub()(x1, x0)
+
+
+# 除法运算
+class Div(Function):
+    def forward(self, x0, x1):
+        y = x0 / x1
+        return y
+
+    def backward(self, gy):
+        x0, x1 = self.inputs[0].data, self.inputs[1].data
+        gx0 = gy / x1
+        gx1 = gy * (-x0 / x1 ** 2)
+        return gx0, gx1
+
+# 除法函数
+def div(x0, x1):
+    return Div()(x0, x1)
+
+# 右除法函数
+def rdiv(x0, x1):
+    return Div()(x1, x0)
+
+# 幂运算
+class Pow(Function):
+
+    def __init__(self, c):
+        self.c = c
+
+    def forward(self, x):
+        y = x ** self.c
+        return y
+
+    def backward(self, gy):
+        x = self.inputs[0].data
+        c = self.c
+
+        gx = c * x ** (c - 1) * gy
+        return gx
+
+# 幂运算函数
+def pow(x, c):
+    return Pow(c)(x)
+
+
+# 运算符重载
+Variable.__add__ = add
+Variable.__radd__ = add
+Variable.__mul__ = mul
+Variable.__rmul__ = mul
+Variable.__neg__ = neg
+Variable.__sub__ = sub
+Variable.__rsub__ = rsub
+Variable.__div__ = div
+Variable.__rdiv__ = rdiv
+Variable.__pow__ = pow
+
+
